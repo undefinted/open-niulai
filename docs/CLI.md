@@ -40,6 +40,45 @@ Attaching a first frame changes the project from `awaiting_images` to `video_rea
 
 The compatibility command `attach-first-frame` performs the same first-frame operation.
 
+## Generate a Seedance first shot
+
+After attaching a first frame, preview the Seedance 2.0 Mini job offline:
+
+```bash
+open-niulai generate-seedance --project projects/waimai-lai
+```
+
+Only proceed with a frame you are allowed to send. Install ffprobe and set
+`DEFTROUTER_API_KEY` in your environment. A new submission sends the first
+frame and prompt to Deftrouter for a quote and then, if within budget, a paid
+generation. The example below rejects quotes above USD 0.50. This is a
+client-side quote check, not a guarantee of final settlement.
+
+```bash
+open-niulai generate-seedance --project projects/waimai-lai --submit --max-usd 0.50
+```
+
+The [Deftrouter video API](https://deftrouter.com/help) uses the same request
+body for `POST /v1/videos/quote` and `POST /v1/videos`. This adapter uses the
+project duration, 720p and no generated audio. Keep
+`video/seedance/deftrouter-task.json` with the project. It records a request ID
+before creation and the video ID before polling. Use a separate project for a
+new shot.
+
+A repeated `--submit` with a saved ID resumes the old task. If creation was
+interrupted before an ID was returned, check Task Logs first. To retrieve an
+existing task with the same account, replace VIDEO_ID below. This command only
+uses GET and never submits a generation.
+
+```bash
+open-niulai generate-seedance --project projects/waimai-lai --resume-task VIDEO_ID
+```
+
+Each run checks status at most 60 times at ten-second intervals. Recover
+promptly because the download window is limited. The CLI downloads the
+authenticated content directly and publishes `assets/generated-video-seedance.mp4`
+only after ffprobe finds a playable video stream.
+
 ## Register A Generated Video
 
 After a real backend returns a file:

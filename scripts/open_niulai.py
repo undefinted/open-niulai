@@ -19,11 +19,12 @@ if hasattr(sys.stdout, "reconfigure"):
 
 try:
     from scripts.build_open_niulai_pack import PackInput, TEMPLATES, build_pack, to_markdown
-    from scripts import local_svd_adapter, runway_adapter
+    from scripts import local_svd_adapter, runway_adapter, seedance_adapter
 except ModuleNotFoundError:
     from build_open_niulai_pack import PackInput, TEMPLATES, build_pack, to_markdown
     import local_svd_adapter
     import runway_adapter
+    import seedance_adapter
 
 
 REMOTE_PROVIDERS = ("runway", "kling", "seedance")
@@ -239,6 +240,22 @@ def doctor(args: argparse.Namespace) -> dict:
     }
 
 
+def generate_seedance(args: argparse.Namespace) -> dict:
+    root = args.project.resolve()
+    meta = load_project(root)
+    result = seedance_adapter.generate(
+        root, submit=args.submit, max_usd=args.max_usd, resume_task=args.resume_task,
+    )
+    if result.get("mode") == "dry-run":
+        return result
+    meta["assets"]["generated_video"] = "assets/generated-video-seedance.mp4"
+    meta["state"] = "completed"
+    meta["completed_provider"] = "seedance"
+    meta["provider_task_id"] = result["task_id"]
+    refresh_status(root, meta)
+    return {"project": meta, "generation": result}
+
+
 def generate_video(args: argparse.Namespace) -> dict:
     root = args.project.resolve()
     meta = load_project(root)
@@ -360,6 +377,14 @@ def parser() -> argparse.ArgumentParser:
     generate.add_argument("--resume-task")
     generate.add_argument("--submit", action="store_true", help="Explicitly authorize a paid Runway generation")
     generate.set_defaults(handler=generate_video)
+
+    seedance = commands.add_parser("generate-seedance", help="Preview or recover a Seedance shot via Deftrouter")
+    seedance.add_argument("--project", type=Path, required=True)
+    seedance.add_argument("--max-usd", help="Reject quotes above this USD amount before creating a task")
+    action = seedance.add_mutually_exclusive_group()
+    action.add_argument("--submit", action="store_true", help="Authorize a paid creation or resume the saved ID")
+    action.add_argument("--resume-task", help="Recover an existing video by ID without creating a new one")
+    seedance.set_defaults(handler=generate_seedance)
 
     local = commands.add_parser("generate-local-video", help="Dry-run or generate locally with Stable Video Diffusion")
     local.add_argument("--project", type=Path, required=True)
